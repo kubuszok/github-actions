@@ -1,0 +1,35 @@
+# Maven Central mirror
+
+`repo1.maven.org` rate-limits GitHub-hosted runners (HTTP 429), which fails CI jobs at random.
+This action makes every JVM tool of the job resolve Maven Central artifacts from
+[Google's Cloud Storage mirror of Maven Central](https://storage-download.googleapis.com/maven-central/index.html)
+first, and fall back to `repo1.maven.org` when the mirror does not have a file yet (it syncs
+several times a day, so a just-released artifact can be missing for a few hours).
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: kubuszok/github-actions/maven-central-mirror@main
+  # ...then coursier/setup-action, sbt/setup-sbt, sbt, scala-cli, cs...
+```
+
+Put it after `actions/checkout` and before the first step that installs or runs a JVM tool,
+in every job (configuration does not carry over between jobs).
+
+| Tool | How | Effect |
+|---|---|---|
+| `cs`, `coursier/setup-action` (`apps:`), scala-cli, Mill | `COURSIER_REPOSITORIES=ivy2Local\|<mirror>\|central` in `$GITHUB_ENV` | default repositories |
+| scala-cli | `SCALA_CLI_CONFIG` with `suppress-warning.outdated-dependencies-files` | no "newer version" lookups on repo1 |
+| sbt launcher | `~/.sbt/repositories` (`local`, mirror, `maven-central`) | sbt's own boot jars |
+| sbt 1.x / 2.x builds and meta-builds | global `maven-central-mirror.sbt` in `~/.sbt/1.0` and sbt 2's config dir | mirror inserted right before Maven Central in `externalResolvers` and `sbtResolvers` |
+
+Nothing in the repositories is changed: builds keep their own resolvers (snapshots, Android, local),
+and local development is untouched. Documentation snippet runners need no changes either,
+since scala-cli and coursier pick the configuration up from the environment.
+
+Notes:
+
+* Coursier tries repositories in order and moves on when a file is *missing*. A repository that
+  answers 429 is retried with back-off, not skipped, which is why the mirror goes first.
+* A step-level `env: COURSIER_REPOSITORIES: ...` overrides the job-wide value; include the mirror there.
+* sbt `scripted` tests start sbt with their own global base, so they do not see the global setting.
