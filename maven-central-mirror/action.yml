@@ -30,8 +30,13 @@ runs:
 
         # scala-cli asks repo1 directly whether a newer version of each dependency exists,
         # whatever the repositories are; that is one request per dependency per run.
-        scala_cli_config="$RUNNER_TEMP/scala-cli-config.json"
+        # scala-cli refuses a config whose directory others can read (`scala-cli config ...` fails with
+        # "Config DB error: ... has wrong permissions"), so it gets a private directory of its own.
+        scala_cli_dir="$RUNNER_TEMP/scala-cli-config"
+        mkdir -p "$scala_cli_dir" && chmod 700 "$scala_cli_dir"
+        scala_cli_config="$scala_cli_dir/config.json"
         printf '{\n  "suppress-warning": {\n    "outdated-dependencies-files": true\n  }\n}\n' > "$scala_cli_config"
+        chmod 600 "$scala_cli_config"
         echo "SCALA_CLI_CONFIG=$scala_cli_config" >> "$GITHUB_ENV"
 
         # sbt launcher (sbt-launch.jar, the `sbt` runner of sbt/setup-sbt and coursier): boot resolution
