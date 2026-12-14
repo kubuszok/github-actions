@@ -17,6 +17,9 @@ steps:
   # ...then sbt/setup-sbt, sbt, scala-cli, cs...
 ```
 
+To also install coursier, a JVM, sbt and scala-cli, use [`setup-scala`](../setup-scala/README.md),
+which runs this configuration and `coursier/setup-action` in one step.
+
 Put it after `actions/checkout` and before the first step that installs or runs a JVM tool,
 in every job (configuration does not carry over between jobs).
 

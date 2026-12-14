@@ -1,0 +1,48 @@
+name: Setup Scala (Maven Central mirror first)
+description: >
+  One step for a Scala job: configures every JVM tool of the job to resolve Maven Central artifacts
+  from Google's Cloud Storage mirror first, with repo1.maven.org (which rate-limits CI runners, HTTP 429)
+  as the fallback (see maven-central-mirror), then installs coursier, a JVM and the apps (sbt and
+  scala-cli by default) with coursier/setup-action, the apps also resolved from the mirror first.
+  Optionally caches coursier/sbt/ivy downloads with coursier/cache-action. Run it after
+  actions/checkout. Linux, macOS and Windows.
+
+inputs:
+  jvm:
+    description: JVM to install, as in coursier/setup-action (e.g. temurin:17.0.15, zulu:25). Empty keeps its default.
+    default: ''
+  apps:
+    description: >
+      Whitespace-separated coursier apps to install, optionally pinned (sbt:1.11.7, scala-cli:1.19.0,
+      scalafmt:3.11.5). sbt and scala-cli by default; set it to an empty string to install none.
+    default: sbt scala-cli
+  cache:
+    description: >
+      Whether to cache coursier, sbt and ivy downloads with coursier/cache-action. Set it to false when
+      the job manages those caches itself.
+    default: 'true'
+  mirror:
+    description: Maven Central mirror root
+    default: https://maven-central.storage-download.googleapis.com/maven2/
+
+runs:
+  using: composite
+  steps:
+    - name: Configure Maven Central mirror
+      shell: bash
+      env:
+        MIRROR: ${{ inputs.mirror }}
+      # cygpath: on Windows runners GITHUB_ACTION_PATH is a Windows path.
+      run: bash "$(cygpath -u "$GITHUB_ACTION_PATH" 2>/dev/null || printf '%s' "$GITHUB_ACTION_PATH")/../maven-central-mirror/configure.sh"
+
+    - if: inputs.cache == 'true'
+      uses: coursier/cache-action@v9
+
+    # `cs install` resolves apps from the repositories named in their descriptors (`central`) and
+    # ignores COURSIER_REPOSITORIES; repositories given as customRepositories (`-r`) are tried first,
+    # and the descriptor's `central` stays as the fallback.
+    - uses: coursier/setup-action@v3.1.1
+      with:
+        customRepositories: ${{ inputs.mirror }}
+        jvm: ${{ inputs.jvm }}
+        apps: ${{ inputs.apps }}
