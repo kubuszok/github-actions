@@ -22,10 +22,15 @@ It runs, in order:
    (sbt launcher) and a global sbt setting (builds and meta-builds, sbt 1 and 2). It also exports
    `MAVEN_CENTRAL_MIRROR`.
 2. [`coursier/cache-action`](https://github.com/coursier/cache-action), unless `cache: false`.
-3. [`coursier/setup-action`](https://github.com/coursier/setup-action) with `jvm`, `apps` and the mirror
-   as `customRepositories`. `cs install` resolves apps from the repositories named in their descriptors
-   (`central`) and ignores `COURSIER_REPOSITORIES`; `customRepositories` are tried before those, so the
-   apps come from the mirror too, with repo1 still as the fallback.
+3. [`coursier/setup-action`](https://github.com/coursier/setup-action) with `jvm`, to install coursier
+   and the JVM. The JVM comes from the coursier JVM index on GitHub, not from Maven Central.
+4. `install-apps.sh`, which installs `apps` into `~/cs/bin` (put on `PATH`, as `COURSIER_BIN_DIR`).
+   `cs install` looks app versions up in every repository of the app's descriptor and merges the
+   answers, and those descriptors name only `central`: passing the mirror with `-r` still makes that
+   request to repo1. So the script fetches the descriptors from coursier/apps, points their
+   repositories at the mirror alone and installs from that local channel (the binaries are mostly
+   prebuilt launchers from GitHub releases). If that fails, it warns and runs a plain
+   `cs install --contrib -r <mirror>`, which can reach repo1.
 
 | Input | Default | |
 |---|---|---|
