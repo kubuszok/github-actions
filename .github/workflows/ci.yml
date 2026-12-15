@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  setup-scala:
+    name: setup-scala (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ensure unzip is available (Windows)
+        if: runner.os == 'Windows'
+        run: choco install unzip --yes --no-progress
+      - uses: ./setup-scala
+        with:
+          jvm: temurin:21
+          apps: sbt scala-cli
+      - name: Check the tools and the mirror configuration
+        run: |
+          java -version
+          scala-cli version
+          test -f "$HOME/.sbt/repositories"
+          test -f "$HOME/.sbt/1.0/maven-central-mirror.sbt"
+          case "$COURSIER_REPOSITORIES" in *storage-download.googleapis.com*) ;; *) echo "COURSIER_REPOSITORIES: $COURSIER_REPOSITORIES"; exit 1 ;; esac
+          if [ "$RUNNER_OS" = Windows ]; then sbt_cmd=sbt.bat; else sbt_cmd=sbt; fi
+          mkdir -p "$RUNNER_TEMP/p/project" && cd "$RUNNER_TEMP/p"
+          echo 'sbt.version=1.11.7' > project/build.properties
+          echo 'resolvers += "Maven Central Snapshots" at "https://central.sonatype.com/repository/maven-snapshots"' > build.sbt
+          "$sbt_cmd" --batch 'show externalResolvers' | tee out.txt
+          # repo1 must come last, after the mirror and the build's own resolvers.
+          last=$(tr -d '\r' < out.txt | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^\[info\] \* ' | tail -1)
+          echo "last resolver: $last"
+          [[ "$last" == *repo1.maven.org* ]]
+
+  scripts:
+    name: Shell scripts (bash 3.2 included)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: for f in */*.sh; do /bin/bash -n "$f" && echo "ok $f"; done
