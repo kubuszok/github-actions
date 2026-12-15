@@ -9,10 +9,8 @@ mirror="${MIRROR%/}/"
 # ivy2Local stays first: snippet/docs jobs resolve artifacts from `publishLocal`.
 echo "COURSIER_REPOSITORIES=ivy2Local|${mirror%/}|central" >> "$GITHUB_ENV"
 
-# `cs install` (coursier/setup-action `apps:`) resolves apps from the repositories in their
-# descriptors ("central"), not from COURSIER_REPOSITORIES. Repositories passed with `-r` are tried
-# before those: setup-scala passes the mirror as setup-action's `customRepositories`; a job that calls
-# coursier/setup-action itself passes env.MAVEN_CENTRAL_MIRROR there.
+# For steps that need the mirror URL themselves (setup-scala's app install, coursier/setup-action's
+# customRepositories in a job that calls it directly).
 echo "MAVEN_CENTRAL_MIRROR=${mirror%/}" >> "$GITHUB_ENV"
 
 # scala-cli asks repo1 directly whether a newer version of each dependency exists,
@@ -35,7 +33,9 @@ printf '[repositories]\n  local\n  google-maven-central: %s\n  maven-central\n' 
 # `resolvers += ...` would not do: sbt puts user resolvers AFTER Maven Central.
 global_sbt="$(cat <<EOF
 // Written by kubuszok/github-actions/maven-central-mirror: resolve from the Maven Central mirror
-// before repo1.maven.org (which rate-limits CI runners); repo1 stays in the chain as a fallback.
+// in Maven Central's place, and move repo1.maven.org (which rate-limits CI runners) to the end of
+// the chain, as the last fallback. Coursier asks every repository before the one that has a
+// SNAPSHOT (or a Google/Sonatype-only artifact), and waits out each HTTP 429 from repo1 on the way.
 def kubuszokMavenCentralMirrorFirst(resolvers: Seq[Resolver]): Seq[Resolver] = {
   val mirror = "google-maven-central" at "$mirror"
   def isCentral(r: Resolver): Boolean = r match {
@@ -44,7 +44,11 @@ def kubuszokMavenCentralMirrorFirst(resolvers: Seq[Resolver]): Seq[Resolver] = {
   }
   val rs = resolvers.filterNot(_.name == mirror.name)
   val i  = rs.indexWhere(isCentral)
-  if (i < 0) rs else rs.patch(i, Seq(mirror), 0)
+  if (i < 0) rs
+  else {
+    val (central, others) = rs.partition(isCentral)
+    (others.take(i) :+ mirror) ++ others.drop(i) ++ central
+  }
 }
 externalResolvers := kubuszokMavenCentralMirrorFirst(externalResolvers.value)
 sbtResolvers := kubuszokMavenCentralMirrorFirst(sbtResolvers.value)
