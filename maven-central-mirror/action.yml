@@ -4,8 +4,8 @@ description: >
   back to repo1.maven.org, which rate-limits CI runners (HTTP 429). Configures, for the rest of the job:
   coursier (cs, coursier/setup-action, scala-cli, mill) through COURSIER_REPOSITORIES, the sbt launcher
   through ~/.sbt/repositories, and every sbt 1.x / 2.x build and meta-build (project/) through a global
-  setting that puts the mirror right before Maven Central. Other resolvers (snapshots, Google Android,
-  ivy local, maven local, sbt plugin repos) keep their place. Run it after actions/checkout and before
+  setting that puts the mirror in Maven Central's place and repo1 at the end of the chain, after the
+  build's own resolvers (snapshots, Google Android, ivy local, maven local, sbt plugin repos). Run it after actions/checkout and before
   any step that installs or runs coursier, sbt or scala-cli. Linux, macOS and Windows (bash).
   Also exports MAVEN_CENTRAL_MIRROR: pass env.MAVEN_CENTRAL_MIRROR to coursier/setup-action as its
   customRepositories input, because the apps it installs (sbt, sbtn, scalafmt, scala-cli) name Maven
