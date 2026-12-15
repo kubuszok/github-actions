@@ -31,7 +31,9 @@ jobs:
       - name: Check the tools and the mirror configuration
         run: |
           java -version
-          scala-cli version
+          ls "$COURSIER_BIN_DIR"
+          # coursier writes .bat launchers on Windows, which bash runs only through cmd.
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c scala-cli version; else scala-cli version; fi
           test -f "$HOME/.sbt/repositories"
           test -f "$HOME/.sbt/1.0/maven-central-mirror.sbt"
           case "$COURSIER_REPOSITORIES" in *storage-download.googleapis.com*) ;; *) echo "COURSIER_REPOSITORIES: $COURSIER_REPOSITORIES"; exit 1 ;; esac
