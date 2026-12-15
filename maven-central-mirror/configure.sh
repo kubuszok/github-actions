@@ -33,7 +33,7 @@ printf '[repositories]\n  local\n  google-maven-central: %s\n  maven-central\n' 
 # `resolvers += ...` would not do: sbt puts user resolvers AFTER Maven Central.
 global_sbt="$(cat <<EOF
 // Written by kubuszok/github-actions/maven-central-mirror: resolve from the Maven Central mirror
-// in Maven Central's place, and move repo1.maven.org (which rate-limits CI runners) to the end of
+// in place of Maven Central, and move repo1.maven.org (which rate-limits CI runners) to the end of
 // the chain, as the last fallback. Coursier asks every repository before the one that has a
 // SNAPSHOT (or a Google/Sonatype-only artifact), and waits out each HTTP 429 from repo1 on the way.
 def kubuszokMavenCentralMirrorFirst(resolvers: Seq[Resolver]): Seq[Resolver] = {
